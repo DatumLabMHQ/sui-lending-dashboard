@@ -10,7 +10,9 @@ export default defineConfig({
     name: "sui-lending-dashboard",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-07",
-    compatibilityFlags: ["nodejs_compat"],
+    // The second flag lets this Worker call datum-api, another Worker on the same workers.dev address;
+    // without it Cloudflare refuses the call (error 1042).
+    compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

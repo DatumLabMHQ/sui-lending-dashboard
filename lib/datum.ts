@@ -1,5 +1,7 @@
 // Server-side client for datum-api. The key never reaches the browser: every read happens in a
 // server component or route handler. Responses are cached for five minutes per URL.
+import { unstable_noStore as doNotStore } from 'next/cache';
+
 const BASE = (process.env.DATUM_API_URL || 'https://datum-api.datumlabs.workers.dev').replace(/\/$/, '');
 
 export const hasKey = () => Boolean(process.env.DATUM_API_KEY);
@@ -7,9 +9,15 @@ export const hasKey = () => Boolean(process.env.DATUM_API_KEY);
 async function get<T>(path: string): Promise<T> {
   const key = process.env.DATUM_API_KEY;
   if (!key) throw new Error('DATUM_API_KEY is not set');
-  const res = await fetch(`${BASE}${path}`, { headers: { 'x-api-key': key, accept: 'application/json' }, next: { revalidate: 300 } });
-  if (!res.ok) throw new Error(`datum-api ${path} -> HTTP ${res.status}`);
-  return res.json() as Promise<T>;
+  try {
+    const res = await fetch(`${BASE}${path}`, { headers: { 'x-api-key': key, accept: 'application/json' }, next: { revalidate: 300 } });
+    if (!res.ok) throw new Error(`datum-api ${path} -> HTTP ${res.status}`);
+    return (await res.json()) as T;
+  } catch (e) {
+    // A page whose read failed still goes out with a 200, and Cloudflare would save it over the good copy.
+    doNotStore();
+    throw e;
+  }
 }
 
 export type Rows = { resource: string; table: string; day: string | null; count: number; as_of: string | null; rows: Record<string, unknown>[] };
